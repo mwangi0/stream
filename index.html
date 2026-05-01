@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Streaming Platform</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .video-container {
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 30px;
+            aspect-ratio: 16 / 9;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px 20px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            border-color: #667eea;
+        }
+
+        button {
+            padding: 12px 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        button:hover {
+            background: #5a67d8;
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .video-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .video-card {
+            background: #f7f7f7;
+            border-radius: 10px;
+            padding: 15px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .video-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .video-card h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .thumbnail {
+            width: 100%;
+            height: 120px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 40px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            display: none;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .video-list {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 Video Streaming Platform</h1>
+        <p class="subtitle">Powered by StreamHub API</p>
+
+        <div class="video-container">
+            <video id="videoPlayer" controls>
+                <source id="videoSource" src="" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+        </div>
+
+        <div class="controls">
+            <input type="text" id="videoUrl" placeholder="Enter video ID or URL..." />
+            <button onclick="loadVideo()">▶ Play Video</button>
+        </div>
+
+        <div id="loading" class="loading">Loading videos...</div>
+        <div id="error" class="error"></div>
+        
+        <h2>📚 Available Videos</h2>
+        <div id="videoList" class="video-list"></div>
+    </div>
+
+    <script>
+        // IMPORTANT: Never hardcode API keys in production!
+        // Use environment variables or a backend proxy
+        
+        const API_CONFIG = {
+            // REPLACE THESE WITH YOUR ACTUAL STREAMHUB ENDPOINTS
+            baseUrl: 'https://api.streamhub.com/v1', // ← Change this!
+            apiKey: '0f92bed49f55e08f8918', // ← Your exposed key (should be regenerated!)
+            
+            // You'll need to adjust these endpoints based on StreamHub's documentation
+            endpoints: {
+                listVideos: '/videos',
+                getVideoStream: '/stream',
+                getVideoInfo: '/video'
+            }
+        };
+
+        // Get DOM elements
+        const videoPlayer = document.getElementById('videoPlayer');
+        const videoSource = document.getElementById('videoSource');
+        const videoUrlInput = document.getElementById('videoUrl');
+        const loadingDiv = document.getElementById('loading');
+        const errorDiv = document.getElementById('error');
+
+        // Show/hide loading indicator
+        function setLoading(show) {
+            loadingDiv.style.display = show ? 'block' : 'none';
+        }
+
+        // Show error message
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        // Hide error
+        function hideError() {
+            errorDiv.style.display = 'none';
+        }
+
+        // Load video from URL or ID
+        function loadVideo(videoId = null) {
+            const videoIdentifier = videoId || videoUrlInput.value.trim();
+            
+            if (!videoIdentifier) {
+                showError('Please enter a video ID or URL');
+                return;
+            }
+
+            hideError();
+            setLoading(true);
+
+            // Construct the stream URL based on StreamHub's API format
+            // This is a generic example - ADJUST BASED ON ACTUAL API DOCS
+            let streamUrl;
+            
+            if (videoIdentifier.startsWith('http')) {
+                streamUrl = videoIdentifier;
+            } else {
+                // Assume it's a video ID - format according to StreamHub's spec
+                streamUrl = `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.getVideoStream}/${videoIdentifier}?api_key=${API_CONFIG.apiKey}`;
+            }
+
+            // Attempt to load the video
+            videoSource.src = streamUrl;
+            videoPlayer.load();
+            
+            videoPlayer.oncanplay = () => {
+                setLoading(false);
+                videoPlayer.play().catch(e => {
+                    console.error('Auto-play prevented:', e);
+                });
+            };
+
+            videoPlayer.onerror = () => {
+                setLoading(false);
+                showError('Failed to load video. Check if the ID/URL is correct and the API key is valid.');
+            };
+        }
+
+        // Fetch list of available videos from API
+        async function fetchVideoList() {
+            try {
+                setLoading(true);
+                hideError();
+
+                // Adjust this endpoint based on StreamHub's actual API
+                const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.listVideos}?api_key=${API_CONFIG.apiKey}`);
+                
+                if (!response.ok) {
+                    throw new Error(`API returned ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                // This assumes the API returns an array of videos
+                // ADJUST THE PATH based on actual response structure
+                const videos = data.videos || data.data || data;
+                
+                if (!Array.isArray(videos)) {
+                    console.warn('Unexpected API response format:', data);
+                    displaySampleVideos(); // Fallback to sample data
+                    return;
+                }
+
+                displayVideoList(videos);
+                
+            } catch (error) {
+                console.error('Error fetching video list:', error);
+                showError('Could not fetch video list. Using sample data instead.');
+                displaySampleVideos(); // Fallback for demo
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Display videos in the grid
+        function displayVideoList(videos) {
+            const videoListDiv = document.getElementById('videoList');
+            
+            if (!videos || videos.length === 0) {
+                videoListDiv.innerHTML = '<p style="text-align:center; grid-column:1/-1;">No videos found</p>';
+                return;
+            }
+
+            videoListDiv.innerHTML = videos.map(video => `
+                <div class="video-card" onclick="loadVideo('${video.id || video.video_id}')">
+                    <div class="thumbnail">
+                        ${video.thumbnail ? `<img src="${video.thumbnail}" style="width:100%;height:100%;object-fit:cover;">` : '🎬'}
+                    </div>
+                    <h3>${video.title || 'Untitled Video'}</h3>
+                    <small>${video.duration || 'N/A'}</small>
+                </div>
+            `).join('');
+        }
+
+        // Fallback sample videos (remove this once API is working)
+        function displaySampleVideos() {
+            const sampleVideos = [
+                { id: 'sample1', title: 'Sample Video 1 - Replace with real data', duration: '2:30' },
+                { id: 'sample2', title: 'Sample Video 2 - Replace with real data', duration: '5:15' },
+                { id: 'sample3', title: 'Sample Video 3 - Replace with real data', duration: '3:45' }
+            ];
+            
+            displayVideoList(sampleVideos);
+        }
+
+        // Initialize the page
+        async function init() {
+            // Check if the API key is the default (compromised)
+            if (API_CONFIG.apiKey === '0f92bed49f55e08f8918') {
+                console.warn('⚠️ WARNING: Using exposed API key. Please regenerate it from StreamHub dashboard!');
+                showError('⚠️ Security Alert: This API key appears exposed. Please regenerate it.');
+            }
+            
+            await fetchVideoList();
+            
+            // Optional: Load a default video
+            // loadVideo('default-video-id');
+        }
+
+        // Support for Enter key in input field
+        videoUrlInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                loadVideo();
+            }
+        });
+
+        // Start the app
+        init();
+    </script>
+</body>
+</html>
